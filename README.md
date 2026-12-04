@@ -11,6 +11,7 @@ A portfolio lab that demonstrates a production-minded delivery path for a small 
 - Kubernetes base manifests and Kustomize environment overlays with probes, resource governance, autoscaling, disruption protection, network policy, and non-root runtime hardening.
 - Kind and Argo CD manifests for a local GitOps delivery lab.
 - Prometheus-compatible API metrics with Prometheus Operator discovery and an availability alert rule.
+- Required dependency-vulnerability gates in GitHub Actions and Jenkins before Docker image creation.
 
 ## Local verification
 
@@ -37,3 +38,7 @@ The local cluster and GitOps flow is documented in [Kubernetes and GitOps guide]
 ## Observability
 
 The API exposes metrics at `/metrics`. See [observability guide](docs/observability.md) for Prometheus Operator integration and the availability-alert design.
+
+## DevSecOps
+
+See [DevSecOps controls](docs/devsecops.md) for the dependency-audit gate and the deliberately deferred controls that need a real registry or deployment environment.
