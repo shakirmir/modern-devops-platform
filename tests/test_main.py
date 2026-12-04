@@ -25,3 +25,10 @@ def test_devops_endpoint():
     assert response.status_code == 200
     assert "Azure" in response.json()["clouds"]
     assert "AWS" in response.json()["clouds"]
+
+
+def test_metrics_endpoint():
+    response = client.get("/metrics")
+
+    assert response.status_code == 200
+    assert "python_info" in response.text

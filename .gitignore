@@ -7,6 +7,9 @@ venv/
 .env
 .idea/
 .vscode/
+
+# CI test reports
+test-results/
 dist/
 build/
 # Python virtual environment

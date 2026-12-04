@@ -1,0 +1,18 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: modern-devops-api
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: modern-devops-api.availability
+      rules:
+        - alert: ModernDevOpsApiUnavailable
+          expr: up{service="modern-devops-api"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: Modern DevOps API is unavailable
+            description: Prometheus has been unable to scrape the API for five minutes.

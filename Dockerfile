@@ -19,7 +19,8 @@ COPY --from=builder /install /usr/local
 
 COPY app/ ./app/
 
-RUN useradd --create-home appuser && \
+RUN groupadd --gid 10001 appuser && \
+    useradd --uid 10001 --gid 10001 --create-home appuser && \
     chown -R appuser:appuser /app
 
 USER appuser
