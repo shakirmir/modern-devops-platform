@@ -20,3 +20,5 @@ The `dev` overlay changes the image tag to `dev` and uses one replica for a loca
 8. Port-forward for a quick check: `kubectl -n modern-devops port-forward service/modern-devops-api 8000:80` and open `http://localhost:8000/health`.
 
 For GitOps, install Argo CD in the cluster, push the branch containing these manifests, and apply `argocd/modern-devops-dev.yaml`. Argo CD will then reconcile the development overlay. Do not enable automatic sync for production until its environment, registry access, and approval rules are defined.
+
+Prometheus resources are optional and require Prometheus Operator. After it is installed, apply them with `kubectl apply -k kubernetes/observability`.
