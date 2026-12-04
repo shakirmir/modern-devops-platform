@@ -1,10 +1,13 @@
 
 from fastapi import FastAPI
+from prometheus_client import make_asgi_app
 
 app = FastAPI(
     title="Modern DevOps Platform API",
     version="1.0.0"
 )
+
+app.mount("/metrics", make_asgi_app())
 
 @app.get("/")
 def home():

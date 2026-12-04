@@ -8,3 +8,5 @@ resources:
   - hpa.yaml
   - pdb.yaml
   - network-policy.yaml
+  - servicemonitor.yaml
+  - prometheus-rule.yaml

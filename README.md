@@ -10,6 +10,7 @@ A portfolio lab that demonstrates a production-minded delivery path for a small 
 - Jenkins declarative pipeline with parallel quality gates, Docker agents, a shared-library layout, credential-bound optional registry publishing, and image inspection.
 - Kubernetes base manifests and Kustomize environment overlays with probes, resource governance, autoscaling, disruption protection, network policy, and non-root runtime hardening.
 - Kind and Argo CD manifests for a local GitOps delivery lab.
+- Prometheus-compatible API metrics with Prometheus Operator discovery and an availability alert rule.
 
 ## Local verification
 
@@ -32,3 +33,7 @@ See [Jenkins pipeline guide](docs/jenkins.md) for the required job, credential, 
 ## Kubernetes and GitOps lab
 
 The local cluster and GitOps flow is documented in [Kubernetes and GitOps guide](docs/kubernetes-gitops.md). The development overlay uses a local Kind image; the production overlay intentionally requires a real registry owner and immutable image tag before it can be deployed.
+
+## Observability
+
+The API exposes metrics at `/metrics`. See [observability guide](docs/observability.md) for Prometheus Operator integration and the availability-alert design.
