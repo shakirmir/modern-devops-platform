@@ -4,7 +4,7 @@
 
 `kubernetes/base` contains portable application manifests. They define a non-root, restricted container, probes, resource requests and limits, a disruption budget, autoscaling, and ingress traffic restricted to the `ingress-nginx` namespace. The HPA requires Metrics Server in the target cluster.
 
-The `dev` overlay changes the image tag to `dev` and uses one replica for a local cluster. The production overlay is deliberately not deployable until `REPLACE_WITH_OWNER` is replaced with the owner of a real container registry and an immutable image tag is supplied.
+The `dev` overlay changes the image tag to `dev` and configures the HPA to keep one to three replicas. The Deployment itself does not declare a replica count: that field is owned exclusively by the HPA, preventing GitOps reconciliation from fighting autoscaling. The production overlay keeps the base HPA range of two to five replicas and is deliberately not deployable until `REPLACE_WITH_OWNER` is replaced with the owner of a real container registry and an immutable image tag is supplied.
 
 `argocd/modern-devops-dev.yaml` points Argo CD at the committed development overlay. Argo CD must be installed before applying it.
 

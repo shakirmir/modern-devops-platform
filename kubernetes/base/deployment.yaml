@@ -6,7 +6,6 @@ metadata:
     app.kubernetes.io/name: modern-devops-api
     app.kubernetes.io/part-of: modern-devops-platform
 spec:
-  replicas: 2
   selector:
     matchLabels:
       app.kubernetes.io/name: modern-devops-api

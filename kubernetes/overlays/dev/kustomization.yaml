@@ -4,12 +4,15 @@ resources:
   - ../../base
 patches:
   - target:
-      kind: Deployment
+      kind: HorizontalPodAutoscaler
       name: modern-devops-api
     patch: |-
       - op: replace
-        path: /spec/replicas
+        path: /spec/minReplicas
         value: 1
+      - op: replace
+        path: /spec/maxReplicas
+        value: 3
 images:
   - name: modern-devops-api
     newName: modern-devops-api
