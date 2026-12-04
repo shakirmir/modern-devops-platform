@@ -1,0 +1,22 @@
+# Kubernetes and GitOps lab
+
+## What is included
+
+`kubernetes/base` contains portable application manifests. They define a non-root, restricted container, probes, resource requests and limits, a disruption budget, autoscaling, and ingress traffic restricted to the `ingress-nginx` namespace. The HPA requires Metrics Server in the target cluster.
+
+The `dev` overlay changes the image tag to `dev` and uses one replica for a local cluster. The production overlay is deliberately not deployable until `REPLACE_WITH_OWNER` is replaced with the owner of a real container registry and an immutable image tag is supplied.
+
+`argocd/modern-devops-dev.yaml` points Argo CD at the committed development overlay. Argo CD must be installed before applying it.
+
+## Local Kind flow
+
+1. Start Docker Desktop.
+2. Create the cluster: `kind create cluster --config kind/cluster.yaml`.
+3. Build the local image: `docker build -t modern-devops-api:dev .`.
+4. Load it into Kind: `kind load docker-image modern-devops-api:dev --name modern-devops`.
+5. Render before applying: `kubectl kustomize kubernetes/overlays/dev`.
+6. Apply it: `kubectl apply -k kubernetes/overlays/dev`.
+7. Verify rollout: `kubectl -n modern-devops rollout status deployment/modern-devops-api`.
+8. Port-forward for a quick check: `kubectl -n modern-devops port-forward service/modern-devops-api 8000:80` and open `http://localhost:8000/health`.
+
+For GitOps, install Argo CD in the cluster, push the branch containing these manifests, and apply `argocd/modern-devops-dev.yaml`. Argo CD will then reconcile the development overlay. Do not enable automatic sync for production until its environment, registry access, and approval rules are defined.

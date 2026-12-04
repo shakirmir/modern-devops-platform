@@ -8,6 +8,8 @@ A portfolio lab that demonstrates a production-minded delivery path for a small 
 - FastAPI health and service-information endpoints with unit tests.
 - GitHub Actions caller workflow, reusable CI workflow, JUnit artifact upload, pip caching, least-privilege permissions, and commit-SHA image tags.
 - Jenkins declarative pipeline with parallel quality gates, Docker agents, a shared-library layout, credential-bound optional registry publishing, and image inspection.
+- Kubernetes base manifests and Kustomize environment overlays with probes, resource governance, autoscaling, disruption protection, network policy, and non-root runtime hardening.
+- Kind and Argo CD manifests for a local GitOps delivery lab.
 
 ## Local verification
 
@@ -26,3 +28,7 @@ docker compose -f docker-compose.jenkins.yml up --build
 Then open `http://localhost:8080`, complete the Jenkins setup wizard, and configure a Linux agent with Docker access and the labels `linux` and `docker`. Configure `jenkins/shared-library` as the global library named `modern-devops-shared-library`.
 
 See [Jenkins pipeline guide](docs/jenkins.md) for the required job, credential, and agent setup. No cloud credentials or registry secrets are stored in this repository.
+
+## Kubernetes and GitOps lab
+
+The local cluster and GitOps flow is documented in [Kubernetes and GitOps guide](docs/kubernetes-gitops.md). The development overlay uses a local Kind image; the production overlay intentionally requires a real registry owner and immutable image tag before it can be deployed.
