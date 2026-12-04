@@ -7,7 +7,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/shakirmir/modern-devops-platform.git
-    targetRevision: develop
+    targetRevision: feat/reusable-ci-workflow
     path: kubernetes/overlays/dev
   destination:
     server: https://kubernetes.default.svc
