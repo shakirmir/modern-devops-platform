@@ -1,0 +1,3 @@
+# Copy this file to terraform.tfvars locally only if defaults need changing.
+region          = "ap-south-1"
+repository_name = "modern-devops-api"
