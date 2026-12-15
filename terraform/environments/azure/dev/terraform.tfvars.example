@@ -1,0 +1,5 @@
+# Copy this file to terraform.tfvars locally. Do not commit the real file.
+subscription_id     = "00000000-0000-0000-0000-000000000000"
+resource_group_name = "rg-modern-devops-dev"
+location            = "centralindia"
+acr_name            = "replacewithgloballyuniqueacr"

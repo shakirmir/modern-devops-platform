@@ -23,5 +23,12 @@ __pycache__/
 .env
 .env.*
 
+# Terraform state and local variable values
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+.terraform/
+
 # IDE
 .vscode/

@@ -19,6 +19,10 @@ A portfolio lab that demonstrates a production-minded delivery path for a small 
 D:\modern-devops-platform\.venv\Scripts\python.exe -m pytest -v
 ```
 
+Follow the [day-by-day local implementation roadmap](docs/implementation-roadmap.md) and record each successful result in the [implementation evidence log](docs/evidence-log.md). The roadmap separates local lab work from optional cloud steps, so no cloud resource is required before the CI, Docker, Kubernetes, and GitOps path works.
+
+For architecture concepts, senior interview questions, and concise model answers, use the [study and interview guide](docs/study-guide-interview.md) alongside the implementation roadmap.
+
 ## Jenkins lab
 
 Start a local controller after Docker Desktop is running:
