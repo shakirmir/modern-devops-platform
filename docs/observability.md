@@ -1,12 +1,19 @@
-# Observability
+# Observability and SLO Design
 
-The API exposes Prometheus-compatible process and runtime metrics at `/metrics`. This endpoint is intentionally separate from `/health`: health checks answer whether the process can serve traffic, while metrics support longer-term operations and alerting.
+## 1. Application Instrumentation
 
-The Kubernetes base includes two Prometheus Operator custom resources:
+[app/main.py](file:///d:/modern-devops-platform/app/main.py) provides:
+- **Separate health semantics**: `/healthz` (and `/health`) checks process liveness without external dependencies; `/readyz` checks runtime drain state and dependency readiness (`503` when draining or degraded).
+- **Prometheus RED metrics** at `/metrics`:
+  - `http_requests_total{method,route,status_code}` (Rate & Errors)
+  - `http_request_duration_seconds_bucket{method,route,le}` (Duration quantiles)
+  - `http_requests_in_flight` (Saturation)
+  - Uses FastAPI route templates (never raw paths) to prevent label cardinality explosions.
+- **Structured JSON logs & trace correlation**: Emits single-line JSON logs including `request_id`, `trace_id` (from W3C `traceparent` or `X-Trace-ID`), `method`, `path`, `status_code`, and `duration_ms`.
 
-- `ServiceMonitor` discovers the service and scrapes `/metrics` every 30 seconds.
-- `PrometheusRule` alerts when the API has not been scrapeable for five minutes.
+## 2. Prometheus Operator & Grafana
 
-These resources require a Prometheus Operator installation such as `kube-prometheus-stack`. The selector label `release: kube-prometheus-stack` must match the release name of that installation. The NetworkPolicy also permits inbound scrapes from the `monitoring` namespace.
-
-For this local lab, Argo CD manages these resources through `argocd/modern-devops-observability.yaml` after Prometheus Operator is installed. To apply without Argo CD, use `kubectl apply -k kubernetes/observability`. Confirm the target is up in Prometheus before relying on the alert. Production would additionally add application request, error, latency, saturation, and SLO-based alerts; the current application intentionally keeps the instrumentation minimal and vendor-neutral.
+[kubernetes/observability/](file:///d:/modern-devops-platform/kubernetes/observability/kustomization.yaml) includes:
+- [servicemonitor.yaml](file:///d:/modern-devops-platform/kubernetes/observability/servicemonitor.yaml): Scrapes `/metrics` every 30 seconds.
+- [prometheus-rule.yaml](file:///d:/modern-devops-platform/kubernetes/observability/prometheus-rule.yaml): Alerts on target unavailability (`up == 0`), **multi-window 5xx SLO error-budget burn rate** (`ModernDevOpsApiHighErrorRate`), and **p95 latency > 500ms** (`ModernDevOpsApiHighP95Latency`).
+- [grafana-dashboard.json](file:///d:/modern-devops-platform/kubernetes/observability/grafana-dashboard.json): Importable Grafana dashboard for RPS, 5xx %, p50/p95/p99 latency, and in-flight requests.

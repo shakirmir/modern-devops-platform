@@ -8,6 +8,7 @@ spec:
       app.kubernetes.io/name: modern-devops-api
   policyTypes:
     - Ingress
+    - Egress
   ingress:
     - from:
         - namespaceSelector:
@@ -19,3 +20,13 @@ spec:
       ports:
         - protocol: TCP
           port: http
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

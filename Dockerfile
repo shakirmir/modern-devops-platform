@@ -17,6 +17,13 @@ WORKDIR /app
 
 COPY --from=builder /install /usr/local
 
+ARG APP_VERSION=1.0.0
+ARG GIT_SHA=dev
+ENV APP_VERSION=${APP_VERSION} \
+    GIT_SHA=${GIT_SHA} \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
 COPY app/ ./app/
 
 RUN groupadd --gid 10001 appuser && \

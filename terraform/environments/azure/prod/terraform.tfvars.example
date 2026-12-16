@@ -1,0 +1,5 @@
+resource_group_name = "rg-modern-devops-prod"
+location            = "centralindia"
+name_prefix         = "modern-devops-prod"
+cluster_name        = "aks-modern-devops-prod"
+acr_name            = "acrmoderndevopsprod01"

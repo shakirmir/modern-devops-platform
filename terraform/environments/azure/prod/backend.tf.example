@@ -1,0 +1,10 @@
+# Copy to backend.tf outside source control or pass via -backend-config flags.
+terraform {
+  backend "azurerm" {
+    resource_group_name  = "REPLACE_WITH_TFSTATE_RG"
+    storage_account_name = "REPLACE_WITH_TFSTATE_SA"
+    container_name       = "tfstate"
+    key                  = "azure/prod/platform/terraform.tfstate"
+    use_oidc             = true
+  }
+}

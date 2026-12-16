@@ -6,6 +6,7 @@ on:
       - main
       - develop
       - "feature/**"
+      - "feat/**"
 
   pull_request:
     branches:
@@ -24,11 +25,15 @@ concurrency:
 
 jobs:
   application-ci:
-    name: Application CI
+    name: Application and Platform CI
     uses: ./.github/workflows/reusable-ci.yml
     permissions:
       contents: read
+      packages: write
+      id-token: write
+      security-events: write
     with:
       python-version: "3.12"
       requirements-file: requirements.txt
       image-name: modern-devops-api
+      push-image: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}

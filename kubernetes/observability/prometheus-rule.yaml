@@ -16,3 +16,38 @@ spec:
           annotations:
             summary: Modern DevOps API is unavailable
             description: Prometheus has been unable to scrape the API for five minutes.
+    - name: modern-devops-api.slo
+      rules:
+        - alert: ModernDevOpsApiHighErrorRate
+          expr: |
+            (
+              sum(rate(http_requests_total{status_code=~"5.."}[5m]))
+              /
+              clamp_min(sum(rate(http_requests_total[5m])), 1e-6)
+            ) > 0.01
+            and
+            (
+              sum(rate(http_requests_total{status_code=~"5.."}[1h]))
+              /
+              clamp_min(sum(rate(http_requests_total[1h])), 1e-6)
+            ) > 0.005
+          for: 2m
+          labels:
+            severity: critical
+            slo: availability-99.9
+          annotations:
+            summary: Modern DevOps API 5xx error budget burn rate elevated
+            description: Multi-window 5xx error ratio exceeded 1% (5m) and 0.5% (1h).
+        - alert: ModernDevOpsApiHighP95Latency
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum(rate(http_request_duration_seconds_bucket[5m])) by (le)
+            ) > 0.5
+          for: 5m
+          labels:
+            severity: warning
+            slo: latency-p95-500ms
+          annotations:
+            summary: Modern DevOps API p95 latency exceeded 500ms
+            description: Check downstream dependencies, CPU throttling, and saturation.
