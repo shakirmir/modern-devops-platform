@@ -13,6 +13,20 @@ patches:
       - op: replace
         path: /spec/maxReplicas
         value: 3
+  - target:
+      kind: Deployment
+      name: modern-devops-api
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: dev
+  - target:
+      kind: Ingress
+      name: modern-devops-api
+    patch: |-
+      - op: replace
+        path: /metadata/annotations/nginx.ingress.kubernetes.io~1ssl-redirect
+        value: "false"
 images:
   - name: modern-devops-api
     newName: modern-devops-api

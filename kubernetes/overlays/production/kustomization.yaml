@@ -2,7 +2,62 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../base
+patches:
+  - target:
+      kind: Deployment
+      name: modern-devops-api
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: production
+      - op: replace
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Always
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 250m
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: 256Mi
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/cpu
+        value: 1000m
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: 512Mi
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: modern-devops-api
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 3
+      - op: replace
+        path: /spec/maxReplicas
+        value: 10
+  - target:
+      kind: PodDisruptionBudget
+      name: modern-devops-api
+    patch: |-
+      - op: replace
+        path: /spec/minAvailable
+        value: 2
+  - target:
+      kind: Ingress
+      name: modern-devops-api
+    patch: |-
+      - op: add
+        path: /metadata/annotations/cert-manager.io~1cluster-issuer
+        value: letsencrypt-prod
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: api.modern-devops.example.com
+      - op: replace
+        path: /spec/rules/0/host
+        value: api.modern-devops.example.com
 images:
   - name: modern-devops-api
-    newName: ghcr.io/REPLACE_WITH_OWNER/modern-devops-platform
-    newTag: 0.1.0
+    newName: ghcr.io/shakirmir/modern-devops-api
+    # In production GitOps promotion, replace newTag with CI-verified immutable digest:
+    # digest: sha256:<64-char-digest-from-reusable-ci>
+    newTag: 1.0.0

@@ -1,24 +1,22 @@
-# Kubernetes and GitOps lab
+# Kubernetes and GitOps Lab
 
-## What is included
+## What Is Included
 
-`kubernetes/base` contains portable application manifests. They define a non-root, restricted container, probes, resource requests and limits, a disruption budget, autoscaling, and ingress traffic restricted to the `ingress-nginx` namespace. The HPA requires Metrics Server in the target cluster.
+- [kubernetes/base/](file:///d:/modern-devops-platform/kubernetes/base/kustomization.yaml): Portable Kustomize base with `Namespace`, least-privilege `ServiceAccount` (`automountServiceAccountToken: false`), hardened `Deployment` (`/healthz`, `/readyz`, `startupProbe`, `preStop` drain sleep, `topologySpreadConstraints`, non-root UID `10001`, read-only rootfs with `/tmp` `emptyDir`), `Service`, `Ingress`, `HPA`, `PDB`, and bidirectional `NetworkPolicy` (Ingress from `ingress-nginx`/`monitoring`; Egress to CoreDNS port 53).
+- [kubernetes/overlays/dev/](file:///d:/modern-devops-platform/kubernetes/overlays/dev/kustomization.yaml): Kind lab overlay (HPA 1–3 replicas, `ENVIRONMENT=dev`, `ssl-redirect: "false"`).
+- [kubernetes/overlays/production/](file:///d:/modern-devops-platform/kubernetes/overlays/production/kustomization.yaml): Production overlay (HPA 3–10 replicas, PDB `minAvailable: 2`, `cert-manager` TLS annotation, GHCR image reference ready for immutable `@sha256:...` digest promotion).
+- [kubernetes/security/external-secret.yaml](file:///d:/modern-devops-platform/kubernetes/security/external-secret.yaml): Reference External Secrets Operator manifest (kept separate so clusters without ESO CRDs can still apply `dev`/`production` overlays).
+- [kubernetes/rollouts/modern-devops-rollout.yaml](file:///d:/modern-devops-platform/kubernetes/rollouts/modern-devops-rollout.yaml): Argo Rollouts canary strategy coupled with a Prometheus `AnalysisTemplate` that automatically aborts on 5xx spikes or p95 latency > 500ms.
+- [argocd/](file:///d:/modern-devops-platform/argocd/modern-devops-dev.yaml): `modern-devops-dev` and `modern-devops-observability` (auto-sync + self-heal tracking `main`), and `modern-devops-prod` (manual sync for explicit release approval).
 
-The `dev` overlay changes the image tag to `dev` and configures the HPA to keep one to three replicas. The Deployment itself does not declare a replica count: that field is owned exclusively by the HPA, preventing GitOps reconciliation from fighting autoscaling. The production overlay keeps the base HPA range of two to five replicas and is deliberately not deployable until `REPLACE_WITH_OWNER` is replaced with the owner of a real container registry and an immutable image tag is supplied.
+## Local Kind Flow
 
-`argocd/modern-devops-dev.yaml` points Argo CD at the committed development overlay. Argo CD must be installed before applying it.
-
-## Local Kind flow
-
-1. Start Docker Desktop.
-2. Create the cluster: `kind create cluster --config kind/cluster.yaml`.
-3. Build the local image: `docker build -t modern-devops-api:dev .`.
-4. Load it into Kind: `kind load docker-image modern-devops-api:dev --name modern-devops`.
-5. Render before applying: `kubectl kustomize kubernetes/overlays/dev`.
-6. Apply it: `kubectl apply -k kubernetes/overlays/dev`.
-7. Verify rollout: `kubectl -n modern-devops rollout status deployment/modern-devops-api`.
-8. Port-forward for a quick check: `kubectl -n modern-devops port-forward service/modern-devops-api 8000:80` and open `http://localhost:8000/health`.
-
-For this lab, `argocd/modern-devops-dev.yaml` tracks `feat/reusable-ci-workflow`, which contains the current implementation. After merging the work, change `targetRevision` to the protected environment branch (normally `develop`) and apply the Application again. Argo CD will then reconcile the development overlay. Do not enable automatic sync for production until its environment, registry access, and approval rules are defined.
-
-Prometheus resources are optional and require Prometheus Operator. After it is installed, apply them with `kubectl apply -k kubernetes/observability`.
+```powershell
+kind create cluster --config kind/cluster.yaml
+docker build -t modern-devops-api:dev .
+kind load docker-image modern-devops-api:dev --name modern-devops
+kubectl kustomize kubernetes/overlays/dev
+kubectl apply -k kubernetes/overlays/dev
+kubectl -n modern-devops rollout status deployment/modern-devops-api
+kubectl -n modern-devops port-forward service/modern-devops-api 8000:80
+```

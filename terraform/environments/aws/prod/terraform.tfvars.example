@@ -1,0 +1,6 @@
+region             = "ap-south-1"
+name_prefix        = "modern-devops-prod"
+cluster_name       = "modern-devops-prod-eks"
+repository_name    = "modern-devops-api"
+availability_zones = ["ap-south-1a", "ap-south-1b", "ap-south-1c"]
+github_repository  = "shakirmir/modern-devops-platform"

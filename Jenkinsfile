@@ -16,6 +16,11 @@ pipeline {
       defaultValue: false,
       description: 'Publish the image only when a registry credential is configured.'
     )
+    booleanParam(
+      name: 'RUN_TRIVY_SCAN',
+      defaultValue: true,
+      description: 'Scan the built image for HIGH/CRITICAL CVEs using Trivy.'
+    )
   }
 
   environment {
@@ -33,9 +38,9 @@ pipeline {
       }
     }
 
-    stage('Quality gates') {
+    stage('Quality and DevSecOps gates') {
       parallel {
-        stage('Unit tests') {
+        stage('Lint, Unit tests & Coverage') {
           agent {
             docker {
               image 'python:3.12-slim'
@@ -45,6 +50,7 @@ pipeline {
           }
           steps {
             pythonCi.installDependencies('requirements.txt')
+            pythonCi.lintSource()
             pythonCi.runTests('test-results/junit.xml')
           }
           post {
@@ -66,6 +72,22 @@ pipeline {
             pythonCi.auditDependencies('requirements.txt')
           }
         }
+
+        stage('OPA policy check') {
+          agent {
+            docker {
+              image 'openpolicyagent/conftest:v0.56.0'
+              args '-u root:root'
+              reuseNode true
+            }
+          }
+          steps {
+            sh '''
+              conftest verify -p policies/kubernetes
+              conftest test -p policies/kubernetes kubernetes/base/deployment.yaml kubernetes/rollouts/modern-devops-rollout.yaml
+            '''
+          }
+        }
       }
     }
 
@@ -73,8 +95,27 @@ pipeline {
       agent { label 'linux && docker' }
       steps {
         script {
-          appImage = docker.build("${env.IMAGE_NAME}:${env.IMAGE_TAG}")
+          appImage = docker.build(
+            "${env.IMAGE_NAME}:${env.IMAGE_TAG}",
+            "--build-arg GIT_SHA=${env.IMAGE_TAG} ."
+          )
         }
+      }
+    }
+
+    stage('Scan image (Trivy)') {
+      when { expression { return params.RUN_TRIVY_SCAN } }
+      agent { label 'linux && docker' }
+      steps {
+        sh '''
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            aquasec/trivy:0.58.1 image \
+            --exit-code 1 \
+            --ignore-unfixed \
+            --severity HIGH,CRITICAL \
+            "$IMAGE_NAME:$IMAGE_TAG"
+        '''
       }
     }
 
@@ -110,7 +151,7 @@ pipeline {
 
   post {
     always {
-      archiveArtifacts artifacts: 'test-results/junit.xml', allowEmptyArchive: true
+      archiveArtifacts artifacts: 'test-results/*', allowEmptyArchive: true
       cleanWs deleteDirs: true, notFailBuild: true
     }
   }

@@ -1,4 +1,4 @@
-name: Reusable Python CI
+name: Reusable Python CI and DevSecOps
 
 on:
   workflow_call:
@@ -17,17 +17,25 @@ on:
         description: Name of the Docker image to build.
         required: true
         type: string
+      push-image:
+        description: Push image to GHCR and sign with Cosign (OIDC keyless).
+        required: false
+        type: boolean
+        default: false
     outputs:
       image-tag:
         description: Immutable tag assigned to the Docker image.
         value: ${{ jobs.docker-build.outputs.image-tag }}
+      image-digest:
+        description: Immutable SHA-256 digest when pushed to GHCR.
+        value: ${{ jobs.docker-build.outputs.image-digest }}
 
 permissions:
   contents: read
 
 jobs:
-  test:
-    name: Test
+  test-and-lint:
+    name: Lint, Unit Tests, and Coverage
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -39,55 +47,37 @@ jobs:
           python-version: ${{ inputs.python-version }}
           requirements-file: ${{ inputs.requirements-file }}
 
-      - name: Run unit tests
+      - name: Install CI quality tools
+        shell: bash
+        run: python -m pip install ruff pytest-cov
+
+      - name: Lint Python source
+        shell: bash
+        run: ruff check app practice tests
+
+      - name: Run unit tests with coverage gate
         shell: bash
         run: |
           mkdir -p test-results
-          python -m pytest -v --junitxml=test-results/junit.xml
+          python -m pytest -v \
+            --junitxml=test-results/junit.xml \
+            --cov=app \
+            --cov-report=term-missing \
+            --cov-report=xml:test-results/coverage.xml \
+            --cov-fail-under=80
 
-      - name: Upload test results
+      - name: Upload test and coverage reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: junit-test-results
-          path: test-results/junit.xml
-          retention-days: 7
+          name: test-and-coverage-results
+          path: test-results/
+          retention-days: 14
           if-no-files-found: warn
 
-  docker-build:
-    name: Build Docker image
-    runs-on: ubuntu-latest
-    needs:
-      - test
-      - dependency-audit
-    outputs:
-      image-tag: ${{ steps.metadata.outputs.image-tag }}
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Generate image metadata
-        id: metadata
-        shell: bash
-        run: echo "image-tag=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
-
-      - name: Build Docker image
-        shell: bash
-        run: |
-          docker build \
-            --tag "${{ inputs.image-name }}:${{ steps.metadata.outputs.image-tag }}" \
-            .
-
-      - name: Inspect Docker image
-        shell: bash
-        run: |
-          docker image inspect \
-            "${{ inputs.image-name }}:${{ steps.metadata.outputs.image-tag }}"
-
   dependency-audit:
-    name: Dependency audit
+    name: Dependency Vulnerability Audit
     runs-on: ubuntu-latest
-    needs: test
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -98,8 +88,159 @@ jobs:
           python-version: ${{ inputs.python-version }}
           requirements-file: ${{ inputs.requirements-file }}
 
-      - name: Audit dependencies
+      - name: Audit Python dependencies
         shell: bash
         run: |
           python -m pip install pip-audit
           pip-audit -r "${{ inputs.requirements-file }}"
+
+  secret-scan:
+    name: Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  iac-and-policy-gates:
+    name: Terraform, Checkov, and OPA Policy Gates
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.11.4"
+
+      - name: Format and validate Terraform environments
+        shell: bash
+        run: |
+          terraform -chdir=terraform fmt -check -recursive
+          for env_dir in terraform/environments/aws/dev terraform/environments/aws/prod terraform/environments/azure/dev terraform/environments/azure/prod; do
+            echo "Validating $env_dir"
+            terraform -chdir="$env_dir" init -backend=false
+            terraform -chdir="$env_dir" validate
+          done
+
+      - name: Run Checkov IaC scan
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform
+          framework: terraform
+          soft_fail: false
+
+      - name: Render Kustomize overlays and validate with OPA Conftest
+        shell: bash
+        run: |
+          curl -sSL https://github.com/open-policy-agent/conftest/releases/download/v0.56.0/conftest_0.56.0_Linux_x86_64.tar.gz | tar xz -C /usr/local/bin conftest
+          conftest verify -p policies/kubernetes
+          for overlay in kubernetes/overlays/dev kubernetes/overlays/production; do
+            echo "Policy checking $overlay"
+            kubectl kustomize "$overlay" | conftest test -p policies/kubernetes -
+          done
+          conftest test -p policies/kubernetes kubernetes/rollouts/modern-devops-rollout.yaml
+
+  docker-build:
+    name: Build, Scan, SBOM, and Sign Container
+    runs-on: ubuntu-latest
+    needs:
+      - test-and-lint
+      - dependency-audit
+      - secret-scan
+      - iac-and-policy-gates
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      security-events: write
+    outputs:
+      image-tag: ${{ steps.metadata.outputs.image-tag }}
+      image-digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Generate immutable image metadata
+        id: metadata
+        shell: bash
+        run: |
+          SHORT_SHA="${GITHUB_SHA::12}"
+          echo "image-tag=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "registry-image=ghcr.io/${GITHUB_REPOSITORY_OWNER}/${{ inputs.image-name }}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR when publishing
+        if: inputs.push-image
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build container image (local load for scan)
+        id: build-local
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          tags: ${{ inputs.image-name }}:${{ steps.metadata.outputs.image-tag }}
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Scan container image with Trivy
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ inputs.image-name }}:${{ steps.metadata.outputs.image-tag }}
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+
+      - name: Generate CycloneDX SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ inputs.image-name }}:${{ steps.metadata.outputs.image-tag }}
+          format: cyclonedx-json
+          output-file: sbom.cdx.json
+
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: container-sbom
+          path: sbom.cdx.json
+          retention-days: 30
+
+      - name: Push immutable image to GHCR
+        if: inputs.push-image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.metadata.outputs.registry-image }}:${{ steps.metadata.outputs.image-tag }}
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+          cache-from: type=gha
+
+      - name: Install Cosign
+        if: inputs.push-image
+        uses: sigstore/cosign-installer@v3
+
+      - name: Keyless sign image digest with OIDC
+        if: inputs.push-image
+        shell: bash
+        run: |
+          cosign sign --yes "${{ steps.metadata.outputs.registry-image }}@${{ steps.build.outputs.digest }}"

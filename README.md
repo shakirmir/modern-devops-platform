@@ -1,48 +1,42 @@
 # Modern DevOps Platform
 
-A portfolio lab that demonstrates a production-minded delivery path for a small FastAPI service.
+An end-to-end DevSecOps, GitOps, Cloud IaC, and SRE portfolio platform built around a production-hardened FastAPI microservice—designed as both a working lab and a **Senior / Staff DevOps (50 LPA) interview preparation workspace**.
 
-## What is implemented
+## What Is Implemented
 
-- Multi-stage Docker build running as a non-root user.
-- FastAPI health and service-information endpoints with unit tests.
-- GitHub Actions caller workflow, reusable CI workflow, JUnit artifact upload, pip caching, least-privilege permissions, and commit-SHA image tags.
-- Jenkins declarative pipeline with parallel quality gates, Docker agents, a shared-library layout, credential-bound optional registry publishing, and image inspection.
-- Kubernetes base manifests and Kustomize environment overlays with probes, resource governance, autoscaling, disruption protection, network policy, and non-root runtime hardening.
-- Kind and Argo CD manifests for a local GitOps delivery lab.
-- Prometheus-compatible API metrics with Prometheus Operator discovery and an availability alert rule.
-- Required dependency-vulnerability gates in GitHub Actions and Jenkins before Docker image creation.
+- **Production-minded FastAPI service** ([app/main.py](file:///d:/modern-devops-platform/app/main.py)): Separate `/healthz` (liveness) and `/readyz` (readiness + graceful drain gate), `/version`, structured JSON logging with `request_id`/`trace_id`, and Prometheus RED metrics (`http_requests_total`, `http_request_duration_seconds`, `http_requests_in_flight`) at `/metrics`.
+- **Hardened multi-stage container** ([Dockerfile](file:///d:/modern-devops-platform/Dockerfile)): Non-root UID/GID `10001`, build-arg `GIT_SHA` metadata, minimal runtime stage.
+- **Reusable GitHub Actions + DevSecOps pipeline** ([reusable-ci.yml](file:///d:/modern-devops-platform/.github/workflows/reusable-ci.yml)): `ruff` lint, `pytest-cov` (>=80% coverage), `pip-audit`, `gitleaks` secret scan, Terraform `fmt`/`validate` + `checkov`, Kustomize + OPA `conftest` policy gate ([required-resources.rego](file:///d:/modern-devops-platform/policies/kubernetes/required-resources.rego)), `trivy` image scan, CycloneDX SBOM upload, GHCR push, and keyless `cosign` OIDC signing.
+- **Jenkins enterprise pipeline** ([Jenkinsfile](file:///d:/modern-devops-platform/Jenkinsfile)): Parallel lint/tests/coverage (`ruff`, `pytest-cov`), `pip-audit`, OPA `conftest`, Docker build, `trivy` image scan, and shared library ([jenkins/shared-library/](file:///d:/modern-devops-platform/jenkins/shared-library/vars/pythonCi.groovy)).
+- **Kubernetes, GitOps & Progressive Delivery**:
+  - Kustomize `base` + `dev`/`production` overlays with `ServiceAccount`, `Ingress`, `HPA`, `PDB`, `topologySpreadConstraints`, `preStop` drain hook, bidirectional `NetworkPolicy` (Ingress + DNS Egress), and External Secrets reference ([kubernetes/security/external-secret.yaml](file:///d:/modern-devops-platform/kubernetes/security/external-secret.yaml)).
+  - Argo CD applications ([argocd/](file:///d:/modern-devops-platform/argocd/modern-devops-dev.yaml)) separating auto-synced `dev` from manually approved `prod`.
+  - Argo Rollouts canary + Prometheus `AnalysisTemplate` auto-rollback ([modern-devops-rollout.yaml](file:///d:/modern-devops-platform/kubernetes/rollouts/modern-devops-rollout.yaml)).
+- **Observability** ([kubernetes/observability/](file:///d:/modern-devops-platform/kubernetes/observability/prometheus-rule.yaml)): `ServiceMonitor`, multi-window SLO error-budget burn-rate + p95 latency `PrometheusRule` alerts, and an importable Grafana RED dashboard ([grafana-dashboard.json](file:///d:/modern-devops-platform/kubernetes/observability/grafana-dashboard.json)).
+- **Multi-Cloud Terraform IaC** ([terraform/README.md](file:///d:/modern-devops-platform/terraform/README.md)): Reusable modules for AWS (`aws-vpc`, `aws-eks` with KMS + IRSA + IMDSv2, `aws-ecr` with lifecycle rules, `aws-github-oidc`) and Azure (`azure-acr`, `azure-aks` with VNet + Workload Identity + Azure RBAC), plus isolated environment roots (`aws/dev`, `aws/prod`, `azure/dev`, `azure/prod`).
 
-## Local verification
+## Local Verification
 
 ```powershell
+# Python unit tests (app + SRE coding drills)
 D:\modern-devops-platform\.venv\Scripts\python.exe -m pytest -v
+
+# Render Kubernetes manifests
+kubectl kustomize kubernetes/overlays/dev
+kubectl kustomize kubernetes/overlays/production
+
+# Validate Terraform
+terraform -chdir=terraform fmt -check -recursive
+terraform -chdir=terraform/environments/aws/prod validate
+terraform -chdir=terraform/environments/azure/prod validate
 ```
 
-Follow the [day-by-day local implementation roadmap](docs/implementation-roadmap.md) and record each successful result in the [implementation evidence log](docs/evidence-log.md). The roadmap separates local lab work from optional cloud steps, so no cloud resource is required before the CI, Docker, Kubernetes, and GitOps path works.
+## 50 LPA Interview & Architecture Guides
 
-For architecture concepts, senior interview questions, and concise model answers, use the [study and interview guide](docs/study-guide-interview.md) alongside the implementation roadmap.
-
-## Jenkins lab
-
-Start a local controller after Docker Desktop is running:
-
-```powershell
-docker compose -f docker-compose.jenkins.yml up --build
-```
-
-Then open `http://localhost:8080`, complete the Jenkins setup wizard, and configure a Linux agent with Docker access and the labels `linux` and `docker`. Configure `jenkins/shared-library` as the global library named `modern-devops-shared-library`.
-
-See [Jenkins pipeline guide](docs/jenkins.md) for the required job, credential, and agent setup. No cloud credentials or registry secrets are stored in this repository.
-
-## Kubernetes and GitOps lab
-
-The local cluster and GitOps flow is documented in [Kubernetes and GitOps guide](docs/kubernetes-gitops.md). The development overlay uses a local Kind image; the production overlay intentionally requires a real registry owner and immutable image tag before it can be deployed.
-
-## Observability
-
-The API exposes metrics at `/metrics`. See [observability guide](docs/observability.md) for Prometheus Operator integration and the availability-alert design.
-
-## DevSecOps
-
-See [DevSecOps controls](docs/devsecops.md) for the dependency-audit gate and the deliberately deferred controls that need a real registry or deployment environment.
+- [50 LPA Architecture & System Design Guide](docs/architecture-design-50lpa.md): End-to-end architecture diagram plus 4 staff-level designs (Multi-Region DR, IDP, Scale Observability, FinOps).
+- [50 LPA Internals, Debugging & Coding Prep](docs/senior-interview-qa-50lpa.md): Linux/K8s internals, supply-chain security, DSA patterns, and runnable Python SRE drills ([practice/sre_drills.py](file:///d:/modern-devops-platform/practice/sre_drills.py)).
+- [Linux, Networking, Databases & Jan Sprint Plan](docs/linux-networking-db-50lpa.md): Linux USE triage, ALB/Uvicorn keep-alive 502 race, PostgreSQL/PgBouncer & Redis bottlenecks, and a 3-week prep schedule.
+- [Study & Interview Guide (Foundations + 83 Q&A)](docs/study-guide-interview.md)
+- [Day-by-Day Local Implementation Roadmap](docs/implementation-roadmap.md)
+- [Implementation Evidence Log](docs/evidence-log.md)
+- [Upgrade Change Log & Verification](docs/change-log-and-verification.md)

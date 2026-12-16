@@ -7,7 +7,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/shakirmir/modern-devops-platform.git
-    targetRevision: feat/reusable-ci-workflow
+    targetRevision: main
     path: kubernetes/observability
   destination:
     server: https://kubernetes.default.svc
