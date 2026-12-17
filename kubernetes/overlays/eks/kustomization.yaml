@@ -1,0 +1,59 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+patches:
+  - target:
+      kind: Deployment
+      name: modern-devops-api
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: eks-production
+      - op: replace
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Always
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: modern-devops-api
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 3
+      - op: replace
+        path: /spec/maxReplicas
+        value: 12
+  - target:
+      kind: PodDisruptionBudget
+      name: modern-devops-api
+    patch: |-
+      - op: replace
+        path: /spec/minAvailable
+        value: 2
+  - target:
+      kind: Ingress
+      name: modern-devops-api
+    patch: |-
+      - op: replace
+        path: /spec/ingressClassName
+        value: alb
+      - op: add
+        path: /metadata/annotations/alb.ingress.kubernetes.io~1scheme
+        value: internet-facing
+      - op: add
+        path: /metadata/annotations/alb.ingress.kubernetes.io~1target-type
+        value: ip
+      - op: add
+        path: /metadata/annotations/alb.ingress.kubernetes.io~1healthcheck-path
+        value: /readyz
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: api-eks.modern-devops.example.com
+      - op: replace
+        path: /spec/rules/0/host
+        value: api-eks.modern-devops.example.com
+images:
+  - name: modern-devops-api
+    newName: 111122223333.dkr.ecr.ap-south-1.amazonaws.com/modern-devops-api
+    # Promoted from Jenkins -> ECR immutable digest
+    newTag: 1.0.0

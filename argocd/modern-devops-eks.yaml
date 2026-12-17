@@ -1,0 +1,22 @@
+# Track 3: Git -> Jenkins -> ECR -> Argo CD -> EKS
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: modern-devops-eks
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/shakirmir/modern-devops-platform.git
+    targetRevision: main
+    path: kubernetes/overlays/eks
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: modern-devops-eks
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - PrunePropagationPolicy=foreground
+      - ServerSideApply=true

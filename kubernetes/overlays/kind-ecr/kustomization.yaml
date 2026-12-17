@@ -1,0 +1,47 @@
+# Track 3 (Kind Lab): Git -> Jenkins -> ECR -> Argo CD -> Kind
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: modern-devops-ecr
+resources:
+  - ../../base
+patches:
+  - target:
+      kind: ServiceAccount
+      name: modern-devops-api
+    patch: |-
+      - op: add
+        path: /imagePullSecrets
+        value:
+          - name: ecr-pull-secret
+  - target:
+      kind: Deployment
+      name: modern-devops-api
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: kind-ecr
+      - op: replace
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Always
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: modern-devops-api
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 1
+      - op: replace
+        path: /spec/maxReplicas
+        value: 3
+  - target:
+      kind: Ingress
+      name: modern-devops-api
+    patch: |-
+      - op: replace
+        path: /metadata/annotations/nginx.ingress.kubernetes.io~1ssl-redirect
+        value: "false"
+images:
+  - name: modern-devops-api
+    newName: 111122223333.dkr.ecr.ap-south-1.amazonaws.com/modern-devops-api
+    # Promoted from Jenkins Pipeline -> ECR immutable tag/digest
+    newTag: 1.0.0

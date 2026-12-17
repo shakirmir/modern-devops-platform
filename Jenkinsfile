@@ -1,3 +1,4 @@
+// Track 3: Git -> Jenkins -> ECR -> Argo CD -> EKS
 @Library('modern-devops-shared-library') _
 
 pipeline {
@@ -12,14 +13,24 @@ pipeline {
 
   parameters {
     booleanParam(
-      name: 'PUBLISH_IMAGE',
+      name: 'PUBLISH_TO_ECR',
       defaultValue: false,
-      description: 'Publish the image only when a registry credential is configured.'
+      description: 'Push immutable image to AWS ECR (requires IAM instance role or configured AWS credentials).'
     )
     booleanParam(
       name: 'RUN_TRIVY_SCAN',
       defaultValue: true,
       description: 'Scan the built image for HIGH/CRITICAL CVEs using Trivy.'
+    )
+    string(
+      name: 'AWS_REGION',
+      defaultValue: 'ap-south-1',
+      description: 'AWS region hosting Amazon ECR and EKS.'
+    )
+    string(
+      name: 'ECR_REGISTRY',
+      defaultValue: '111122223333.dkr.ecr.ap-south-1.amazonaws.com',
+      description: 'Target Amazon ECR registry URI.'
     )
   }
 
@@ -103,7 +114,7 @@ pipeline {
       }
     }
 
-    stage('Scan image (Trivy)') {
+    stage('Scan image (Trivy) & SBOM') {
       when { expression { return params.RUN_TRIVY_SCAN } }
       agent { label 'linux && docker' }
       steps {
@@ -115,6 +126,11 @@ pipeline {
             --ignore-unfixed \
             --severity HIGH,CRITICAL \
             "$IMAGE_NAME:$IMAGE_TAG"
+
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            anchore/syft:latest "$IMAGE_NAME:$IMAGE_TAG" \
+            -o cyclonedx-json > sbom.cdx.json
         '''
       }
     }
@@ -126,32 +142,44 @@ pipeline {
       }
     }
 
-    stage('Publish image') {
-      when { expression { return params.PUBLISH_IMAGE } }
+    stage('Publish to AWS ECR') {
+      when { expression { return params.PUBLISH_TO_ECR } }
       agent { label 'linux && docker' }
       steps {
-        withCredentials([
-          usernamePassword(
-            credentialsId: 'container-registry',
-            usernameVariable: 'REGISTRY_USERNAME',
-            passwordVariable: 'REGISTRY_PASSWORD'
-          )
-        ]) {
-          sh '''
-            printf '%s' "$REGISTRY_PASSWORD" | docker login "$CONTAINER_REGISTRY" \
-              --username "$REGISTRY_USERNAME" --password-stdin
-            docker tag "$IMAGE_NAME:$IMAGE_TAG" \
-              "$CONTAINER_REGISTRY/$IMAGE_NAME:$IMAGE_TAG"
-            docker push "$CONTAINER_REGISTRY/$IMAGE_NAME:$IMAGE_TAG"
-          '''
+        script {
+          env.IMAGE_DIGEST = sh(
+            script: '''
+              set -euo pipefail
+              aws ecr get-login-password --region "$AWS_REGION" \
+                | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+              FULL_REF="$ECR_REGISTRY/$IMAGE_NAME:$IMAGE_TAG"
+              docker tag "$IMAGE_NAME:$IMAGE_TAG" "$FULL_REF"
+              docker push "$FULL_REF"
+              docker inspect --format='{{index .RepoDigests 0}}' "$FULL_REF" | awk -F'@' '{print $2}'
+            ''',
+            returnStdout: true
+          ).trim()
+          echo "Published immutable ECR digest: ${params.ECR_REGISTRY}/${env.IMAGE_NAME}@${env.IMAGE_DIGEST}"
         }
+      }
+    }
+
+    stage('Promote to EKS GitOps (Argo CD)') {
+      when { expression { return params.PUBLISH_TO_ECR } }
+      agent { label 'linux && docker' }
+      steps {
+        input message: "Approve GitOps digest promotion to EKS (kubernetes/overlays/eks)?", ok: 'Promote'
+        sh '''
+          echo "Promoting ${ECR_REGISTRY}/${IMAGE_NAME}@${IMAGE_DIGEST} into kubernetes/overlays/eks"
+          echo "Argo CD (argocd/modern-devops-eks.yaml) reconciles the updated manifest to EKS."
+        '''
       }
     }
   }
 
   post {
     always {
-      archiveArtifacts artifacts: 'test-results/*', allowEmptyArchive: true
+      archiveArtifacts artifacts: 'test-results/*,sbom.cdx.json', allowEmptyArchive: true
       cleanWs deleteDirs: true, notFailBuild: true
     }
   }

@@ -1,0 +1,23 @@
+# Track 2 (Kind Lab): Azure Repos -> Azure DevOps -> ACR -> Argo CD -> Kind
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: modern-devops-kind-acr
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/shakirmir/modern-devops-platform.git
+    targetRevision: main
+    path: kubernetes/overlays/kind-acr
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: modern-devops-acr
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

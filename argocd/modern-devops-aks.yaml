@@ -1,0 +1,22 @@
+# Track 2: Azure Repos -> Azure DevOps -> ACR -> Argo CD -> AKS
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: modern-devops-aks
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/shakirmir/modern-devops-platform.git
+    targetRevision: main
+    path: kubernetes/overlays/aks
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: modern-devops-aks
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - PrunePropagationPolicy=foreground
+      - ServerSideApply=true
