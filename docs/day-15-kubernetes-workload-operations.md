@@ -57,7 +57,7 @@ kubectl port-forward -n modern-devops service/modern-devops-api 8000:80
 ```
 In another terminal:
 ```powershell
-Invoke-RestMethod http://localhost:8000/health
+Invoke-RestMethod http://localhost:8000/healthz
 Invoke-WebRequest http://localhost:8000/metrics | Select-Object -ExpandProperty StatusCode
 ```
 Record actual results. Do not assume they pass.
