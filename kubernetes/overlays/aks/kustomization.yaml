@@ -1,0 +1,50 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+patches:
+  - target:
+      kind: Deployment
+      name: modern-devops-api
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/env/0/value
+        value: aks-production
+      - op: replace
+        path: /spec/template/spec/containers/0/imagePullPolicy
+        value: Always
+  - target:
+      kind: HorizontalPodAutoscaler
+      name: modern-devops-api
+    patch: |-
+      - op: replace
+        path: /spec/minReplicas
+        value: 3
+      - op: replace
+        path: /spec/maxReplicas
+        value: 10
+  - target:
+      kind: PodDisruptionBudget
+      name: modern-devops-api
+    patch: |-
+      - op: replace
+        path: /spec/minAvailable
+        value: 2
+  - target:
+      kind: Ingress
+      name: modern-devops-api
+    patch: |-
+      - op: add
+        path: /metadata/annotations/cert-manager.io~1cluster-issuer
+        value: letsencrypt-prod
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: api-aks.modern-devops.example.com
+      - op: replace
+        path: /spec/rules/0/host
+        value: api-aks.modern-devops.example.com
+images:
+  - name: modern-devops-api
+    newName: acrmoderndevopsprod01.azurecr.io/modern-devops-api
+    # Promoted from Azure DevOps Pipeline -> ACR immutable digest
+    newTag: 1.0.0

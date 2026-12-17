@@ -29,7 +29,7 @@ multiple tools so their trade-offs can be explained in interviews.
 | Layer | Responsibility | Project evidence |
 |---|---|---|
 | Git | Version control, pull requests, reviews and audit trail | Application repository and future GitOps repository |
-| CI | Test, scan, package, build and publish artifacts | `.github/`, `Jenkinsfile`, future `azure-pipelines.yml` |
+| CI | Test, scan, package, build and publish artifacts | `.github/`, `Jenkinsfile`, `azure-pipelines.yml` |
 | Registry | Store immutable container images | GHCR first; ACR/ECR as cloud extensions |
 | GitOps | Store reviewed desired environment state | `kubernetes/`, `argocd/`; later separate GitOps repository |
 | Argo CD | Compare Git state to live cluster and reconcile drift | `argocd/modern-devops-dev.yaml` |

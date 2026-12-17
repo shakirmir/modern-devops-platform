@@ -4,12 +4,13 @@
 
 The controller schedules work and stores pipeline state. A dedicated Linux agent that has Docker access executes the pipeline; the controller container deliberately does not mount the Docker socket. This keeps image builds off the controller and prevents controller-level Docker access.
 
-`Jenkinsfile` is declarative pipeline-as-code. It checks out the repository, then runs two independent quality gates in parallel:
+`Jenkinsfile` is declarative pipeline-as-code implementing the **Git → Jenkins → ECR → Argo CD → EKS** track. It checks out the repository, then runs three independent quality & security gates in parallel:
 
-1. unit tests produce a JUnit report; and
-2. `pip-audit` checks declared Python dependencies.
+1. `ruff` lint + unit tests + `pytest-cov` (>=80% coverage) producing JUnit and coverage reports;
+2. `pip-audit` checking declared Python dependencies; and
+3. OPA `conftest` verifying Kubernetes policies against base and Rollouts manifests.
 
-Only after both gates pass does Jenkins build and inspect the Docker image. Publishing is opt-in through the `PUBLISH_IMAGE` parameter so a normal validation build never contacts a registry.
+Only after all gates pass does Jenkins build the Docker image, scan it with `trivy`, generate a CycloneDX SBOM (`syft`), and inspect the image. Publishing to AWS ECR (`PUBLISH_TO_ECR=true`) and promoting to EKS GitOps (`kubernetes/overlays/eks`) are opt-in and gated by an explicit `input` approval step.
 
 ## One-time Jenkins configuration
 

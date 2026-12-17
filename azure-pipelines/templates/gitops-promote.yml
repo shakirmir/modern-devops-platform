@@ -1,0 +1,43 @@
+parameters:
+  - name: environmentName
+    type: string
+  - name: overlayPath
+    type: string
+  - name: acrLoginServer
+    type: string
+  - name: imageName
+    type: string
+  - name: dependsOnStage
+    type: string
+  - name: conditionExpr
+    type: string
+    default: succeeded()
+
+stages:
+  - stage: Promote_${{ replace(parameters.environmentName, '-', '_') }}
+    displayName: "GitOps Digest Promotion -> ${{ parameters.environmentName }} (Argo CD -> AKS)"
+    dependsOn: ${{ parameters.dependsOnStage }}
+    condition: ${{ parameters.conditionExpr }}
+    variables:
+      imageDigest: $[ stageDependencies.BuildAndPublishACR.BuildScanPush.outputs['acrPush.imageDigest'] ]
+    jobs:
+      - deployment: GitOpsPromote
+        displayName: "Update GitOps Digest for Argo CD Reconciliation"
+        environment: ${{ parameters.environmentName }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+                  persistCredentials: true
+
+                - script: |
+                    set -euo pipefail
+                    echo "Target overlay: ${{ parameters.overlayPath }}"
+                    echo "Immutable artifact: ${{ parameters.acrLoginServer }}/${{ parameters.imageName }}@$(imageDigest)"
+                    echo "GitOps principle: Azure Pipelines updates the reviewed Kustomize digest in Git; Argo CD reconciles AKS."
+                    # In production with a separate GitOps repo & kustomize edit:
+                    # cd "${{ parameters.overlayPath }}"
+                    # kustomize edit set image "modern-devops-api=${{ parameters.acrLoginServer }}/${{ parameters.imageName }}@$(imageDigest)"
+                    # git commit -am "chore(gitops): promote $(imageDigest) to ${{ parameters.environmentName }}" && git push
+                  displayName: "Promote Immutable ACR Digest for Argo CD -> AKS"

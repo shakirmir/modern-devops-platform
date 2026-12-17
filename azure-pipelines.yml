@@ -1,0 +1,72 @@
+# Track 2: Azure Repos -> Azure DevOps Pipelines -> ACR -> Argo CD -> AKS
+# Uses Workload Identity Federation (OIDC) — no static Service Principal client secrets.
+
+trigger:
+  branches:
+    include:
+      - main
+      - develop
+
+pr:
+  branches:
+    include:
+      - main
+      - develop
+
+pool:
+  vmImage: ubuntu-latest
+
+parameters:
+  - name: pythonVersion
+    type: string
+    default: "3.12"
+  - name: acrLoginServer
+    type: string
+    default: acrmoderndevopsprod01.azurecr.io
+  - name: acrServiceConnection
+    type: string
+    default: sc-azure-acr-oidc
+  - name: imageName
+    type: string
+    default: modern-devops-api
+  - name: publishToAcr
+    type: boolean
+    default: false
+
+variables:
+  - name: imageTag
+    value: $(Build.BuildId)-$(Build.SourceVersion)
+
+stages:
+  - template: azure-pipelines/templates/python-ci-gates.yml
+    parameters:
+      pythonVersion: ${{ parameters.pythonVersion }}
+      overlayPaths:
+        - kubernetes/overlays/dev
+        - kubernetes/overlays/aks
+
+  - template: azure-pipelines/templates/acr-build-push.yml
+    parameters:
+      acrLoginServer: ${{ parameters.acrLoginServer }}
+      acrServiceConnection: ${{ parameters.acrServiceConnection }}
+      imageName: ${{ parameters.imageName }}
+      imageTag: $(imageTag)
+      publishToAcr: ${{ or(parameters.publishToAcr, eq(variables['Build.SourceBranch'], 'refs/heads/main')) }}
+
+  - template: azure-pipelines/templates/gitops-promote.yml
+    parameters:
+      environmentName: aks-staging
+      overlayPath: kubernetes/overlays/aks
+      acrLoginServer: ${{ parameters.acrLoginServer }}
+      imageName: ${{ parameters.imageName }}
+      dependsOnStage: BuildAndPublishACR
+      conditionExpr: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+
+  - template: azure-pipelines/templates/gitops-promote.yml
+    parameters:
+      environmentName: aks-production
+      overlayPath: kubernetes/overlays/aks
+      acrLoginServer: ${{ parameters.acrLoginServer }}
+      imageName: ${{ parameters.imageName }}
+      dependsOnStage: Promote_aks_staging
+      conditionExpr: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))

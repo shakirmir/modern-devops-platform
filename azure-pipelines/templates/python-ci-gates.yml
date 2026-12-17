@@ -1,0 +1,76 @@
+parameters:
+  - name: pythonVersion
+    type: string
+    default: "3.12"
+  - name: overlayPaths
+    type: object
+    default:
+      - kubernetes/overlays/dev
+
+stages:
+  - stage: QualityAndDevSecOps
+    displayName: "CI Quality, SCA, IaC & OPA Gates"
+    jobs:
+      - job: LintTestAudit
+        displayName: "Ruff, Pytest (>=80% Cov) & pip-audit"
+        steps:
+          - checkout: self
+            fetchDepth: 0
+
+          - task: UsePythonVersion@0
+            inputs:
+              versionSpec: ${{ parameters.pythonVersion }}
+
+          - script: |
+              python -m pip install --upgrade pip
+              python -m pip install -r requirements.txt ruff pytest-cov pip-audit
+              ruff check app practice tests
+              mkdir -p test-results
+              python -m pytest -v \
+                --junitxml=test-results/junit.xml \
+                --cov=app \
+                --cov-report=xml:test-results/coverage.xml \
+                --cov-fail-under=80
+              pip-audit -r requirements.txt
+            displayName: "Run Lint, Tests, Coverage & pip-audit"
+
+          - task: PublishTestResults@2
+            condition: always()
+            inputs:
+              testResultsFormat: JUnit
+              testResultsFiles: test-results/junit.xml
+
+          - task: PublishCodeCoverageResults@2
+            condition: always()
+            inputs:
+              summaryFileLocation: test-results/coverage.xml
+
+      - job: IaCAndPolicyGates
+        displayName: "Terraform, Checkov & OPA Conftest"
+        steps:
+          - checkout: self
+            fetchDepth: 1
+
+          - script: |
+              terraform -chdir=terraform fmt -check -recursive
+              terraform -chdir=terraform/environments/azure/dev init -backend=false
+              terraform -chdir=terraform/environments/azure/dev validate
+              terraform -chdir=terraform/environments/azure/prod init -backend=false
+              terraform -chdir=terraform/environments/azure/prod validate
+            displayName: "Terraform Format & Validate (Azure)"
+
+          - script: |
+              python -m pip install checkov
+              checkov -d terraform --framework terraform
+            displayName: "Checkov IaC Security Scan"
+
+          - script: |
+              curl -sSL https://github.com/open-policy-agent/conftest/releases/download/v0.56.0/conftest_0.56.0_Linux_x86_64.tar.gz \
+                | sudo tar xz -C /usr/local/bin conftest
+              conftest verify -p policies/kubernetes
+            displayName: "Verify OPA Conftest Policies"
+
+          - ${{ each overlay in parameters.overlayPaths }}:
+              - script: |
+                  kubectl kustomize "${{ overlay }}" | conftest test -p policies/kubernetes -
+                displayName: "OPA Policy Check (${{ overlay }})"
