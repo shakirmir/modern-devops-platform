@@ -90,3 +90,13 @@ Filter for Azure/Kubernetes/Terraform/GitOps/observability and verify current ro
 - Weak topics closed:
 - Portfolio evidence added:
 - Resume iterations:
+
+
+## Market snapshot — checked 17 December 2026
+
+A current search found examples that illustrate the role-level spread, not a statistically representative salary survey:
+- [Senior DevOps/SRE Engineer — Flex.ai, Bengaluru](https://wellfound.com/jobs/4201557-senior-devops-sre-engineer): listed ₹45L–₹65L, but the posting specifies five days per week in the Whitefield office and asks for Kubernetes, Terraform, Prometheus and Python. This is a relevant compensation signal, but verify that the vacancy remains open and that the work/location conditions fit.
+- [Senior Platform Engineer — Aliqan Technologies, Bengaluru](https://in.indeed.com/viewjob?jk=cd730e3c6cd31a7c): listed ₹30L–₹40L, 7–10 years, Kubernetes, Go, Linux, Terraform, SLOs and self-service platform ownership. This shows why platform depth and software engineering skills can matter at senior levels.
+- [Senior DevOps Engineer — Clearpeak Solutions, remote/Bengaluru](https://aijobcopilot.in/jobs/senior-devops-engineer-clearpeak-solutions-3osak6wx): listing states ₹30L–₹35L and emphasizes AWS, EKS, Argo CD, Terraform, networking and observability. Verify the employer's original posting before applying.
+
+Interpretation: ₹50 LPA is plausible in a narrower set of senior/staff/platform roles, but not the default market rate for every Azure DevOps lead vacancy. Prioritize roles with platform ownership, production Kubernetes, IaC, reliability, security and architecture scope. Validate salary and job status directly with the employer; third-party aggregators can be stale or inaccurate.
