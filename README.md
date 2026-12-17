@@ -51,3 +51,14 @@ terraform -chdir=terraform/environments/azure/prod validate
 - [Day-by-Day Local Implementation Roadmap](docs/implementation-roadmap.md)
 - [Implementation Evidence Log](docs/evidence-log.md)
 - [Upgrade Change Log & Verification](docs/change-log-and-verification.md)
+
+
+## Advanced Platform Engineering & 2027 Interview Preparation
+
+- [Advanced platform engineering roadmap](docs/advanced-platform-engineering-roadmap.md)
+- [Advanced platform engineering interview Q&A](docs/advanced-interview-qna.md)
+- [₹50 LPA career plan for Jan–Mar 2027](docs/50lpa-career-plan-2027.md)
+- [Corrected Day 15 Kubernetes operations lesson](docs/day-15-kubernetes-workload-operations.md)
+- [Kubernetes daily health monitor](scripts/k8s-daily-monitor.ps1)
+
+These documents describe the learning and portfolio plan. Repository configuration is not evidence of a successful local or production deployment; see the evidence tracker in each lesson.
